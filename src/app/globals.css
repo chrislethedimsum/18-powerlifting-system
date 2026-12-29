@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --sys-bg: #04070f;
+  --sys-panel: rgba(9, 17, 34, 0.84);
+  --sys-panel-solid: #091122;
+  --sys-cyan: #00e5ff;
+  --sys-blue: #3b82f6;
+  --sys-green: #22c55e;
+  --sys-amber: #f59e0b;
+  --sys-red: #ef4444;
+  --sys-border: rgba(0, 229, 255, 0.25);
+  --target-size: 36px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+@theme inline {
+  --color-void: #04070f;
+  --color-panel: #091122;
+  --color-cyan-sys: #00e5ff;
+  --color-blue-sys: #3b82f6;
+  --color-complete: #22c55e;
+  --color-caution: #f59e0b;
+  --color-penalty: #ef4444;
+  --font-hud: var(--font-chakra-petch), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background-color: var(--sys-bg);
+  color: #e2e8f0;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body {
+  background-color: var(--sys-bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(0, 229, 255, 0.12), transparent),
+    radial-gradient(ellipse 60% 40% at 85% 110%, rgba(59, 130, 246, 0.08), transparent),
+    linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+  color: #e2e8f0;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3, .font-hud {
+  font-family: var(--font-chakra-petch), ui-sans-serif, system-ui, sans-serif;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sys-panel {
+  background: var(--sys-panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  box-shadow:
+    0 0 24px rgba(0, 229, 255, 0.06),
+    inset 0 1px 0 rgba(0, 229, 255, 0.12);
+}
+
+.sys-panel-danger {
+  background: rgba(34, 9, 14, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  box-shadow: 0 0 26px rgba(239, 68, 68, 0.18);
+}
+
+.sys-glow-btn {
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(59, 130, 246, 0.25));
+  border: 1px solid rgba(0, 229, 255, 0.65);
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.2);
+}
+
+.sys-glow-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.3), rgba(59, 130, 246, 0.35));
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+}
+
+/* Form controls >= 16px on mobile to avoid iOS auto-zoom & >= 44px tap targets on touch */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea,
+  button,
+  [role="button"] {
+    min-block-size: var(--target-size);
+  }
+}
+
+input, select, textarea {
+  font-size: max(1rem, 1em);
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #00e5ff;
+  outline-offset: 2px;
+}
+
+.safe-bottom-bar {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
