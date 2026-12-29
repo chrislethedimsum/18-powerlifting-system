@@ -6,6 +6,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSystemToast } from '@/components/system-ui/SystemToastProvider';
 import { getPhasesForClass } from '@/lib/engine/macro-skeleton';
+import { WeekDaysSchema } from '@/lib/coach/week-writes';
 import type { ClassType, MetricType, TemplateDayItem } from '@/lib/types/domain';
 import type { Database } from '@/lib/types/supabase';
 import { ClassBadge, SystemPanel } from '@/components/system-ui/SystemPrimitives';
@@ -120,14 +121,23 @@ export function TemplateLibraryClient({
     if (!title.trim()) return;
     setSaving(true);
     try {
+      const parsedDays = WeekDaysSchema.safeParse(daysJson.map((day, i) => ({
+        ...day,
+        day_index: i + 1,
+        exercises: day.exercises.map((exercise, j) => ({ ...exercise, order_index: j + 1 })),
+      })));
+      if (!parsedDays.success || parsedDays.data.length === 0 ||
+          parsedDays.data.some((day) => day.exercises.length === 0)) {
+        throw new Error('Template cần có ngày tập và bài tập hợp lệ trước khi lưu.');
+      }
       const supabase = createClient();
       const payload = {
         class_type: classType,
         phase_name: phaseName,
         title: title.trim(),
         description: description.trim() || null,
-        days_per_week: Math.min(6, Math.max(2, daysJson.length || 4)),
-        template_days_json: daysJson as unknown as Database['public']['Tables']['program_templates']['Insert']['template_days_json'],
+        days_per_week: Math.min(6, Math.max(2, parsedDays.data.length)),
+        template_days_json: parsedDays.data,
         created_by: coachId,
       };
 

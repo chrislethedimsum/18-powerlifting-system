@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+
+// Eight even weeks in a full cycle, with three photos per week.
+const BodySchema = z.object({ paths: z.array(z.string().min(1).max(1024)).max(24) });
 
 export async function POST(req: Request) {
   try {
@@ -9,22 +13,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { paths } = (await req.json()) as { paths?: string[] };
-    if (!Array.isArray(paths) || paths.length === 0) {
+    const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid photo paths' }, { status: 400 });
+    }
+    const paths = [...new Set(parsed.data.paths)];
+    if (paths.length === 0) {
       return NextResponse.json({ urls: {} });
     }
 
     // RLS on storage.objects enforces owner or coach access automatically with user JWT
-    const urls: Record<string, string> = {};
-    for (const p of paths.slice(0, 12)) {
-      if (!p) continue;
-      const { data } = await supabase.storage
-        .from('progress-photos')
-        .createSignedUrl(p, 3600);
-      if (data?.signedUrl) {
-        urls[p] = data.signedUrl;
-      }
-    }
+    const { data, error } = await supabase.storage
+      .from('progress-photos')
+      .createSignedUrls(paths, 3600);
+    if (error) throw error;
+    const urls = Object.fromEntries((data ?? []).flatMap((item) =>
+      item.path && item.signedUrl && !item.error ? [[item.path, item.signedUrl]] : []
+    ));
 
     return NextResponse.json({ urls });
   } catch (err) {

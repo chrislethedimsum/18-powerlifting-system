@@ -152,7 +152,7 @@ export function HunterWorkspaceClient({
     }));
 
   async function handleGenerateWeek() {
-    if (!cycle || !selectedWeek) return;
+    if (!cycle || !selectedWeek || !['locked', 'draft'].includes(selectedWeek.status)) return;
     setBusyAction('generate');
     try {
       const res = await fetch('/api/coach/generate-week', {
@@ -209,6 +209,21 @@ export function HunterWorkspaceClient({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Không thể lưu tuần');
+      if (Array.isArray(json.days)) {
+        const savedDays = json.days as WorkspaceDay[];
+        setDays((previousDays) => {
+          const summaries = new Map(previousDays.flatMap((day) =>
+            day.exercises.map((exercise) => [exercise.id, exercise.logs_summary] as const)
+          ));
+          return savedDays.map((day) => ({
+            ...day,
+            exercises: day.exercises.map((exercise) => ({
+              ...exercise,
+              logs_summary: summaries.get(exercise.id),
+            })),
+          }));
+        });
+      }
 
       pushToast({
         title: publish ? '[NHIỆM VỤ ĐÃ XUẤT BẢN]' : '[THÔNG BÁO HỆ THỐNG]',
@@ -401,6 +416,7 @@ export function HunterWorkspaceClient({
               <button
                 key={wk.id}
                 type="button"
+                disabled={busyAction !== null}
                 onClick={() => selectWeek(wk)}
                 className={`rounded-lg border p-2 text-left transition ${statusColor} ${
                   active ? 'ring-2 ring-white/80' : ''
@@ -438,7 +454,8 @@ export function HunterWorkspaceClient({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={busyAction !== null}
+                      disabled={busyAction !== null || !['locked', 'draft'].includes(selectedWeek.status)}
+                      title="Chỉ tạo lại tuần nháp chưa xuất bản"
                       onClick={handleGenerateWeek}
                       className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#3B82F6]/60 bg-[#3B82F6]/15 px-3 py-1.5 font-hud text-xs font-bold uppercase text-blue-200 hover:border-[#00E5FF]"
                     >

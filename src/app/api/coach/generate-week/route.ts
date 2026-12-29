@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { getWeekWriteError, WeekDaysSchema } from '@/lib/coach/week-writes';
 import { generateNextWeekDraft, type PreviousExerciseSummary } from '@/lib/engine/progression-engine';
 import type { ClassType, MetricType, TemplateDayItem } from '@/lib/types/domain';
 import type { Database } from '@/lib/types/supabase';
@@ -23,13 +24,13 @@ export async function POST(req: Request) {
       .from('profiles')
       .select('role')
       .eq('id', userId)
-      .maybeSingle();
+      .maybeSingle().throwOnError();
 
     if (coachProfile?.role !== 'head_coach') {
       return NextResponse.json({ error: 'Head Coach privilege required' }, { status: 403 });
     }
 
-    const json = await req.json();
+    const json = await req.json().catch(() => null);
     const parsed = BodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
       .from('program_cycles')
       .select('*')
       .eq('id', cycleId)
-      .single();
+      .maybeSingle().throwOnError();
 
     if (!cycle) {
       return NextResponse.json({ error: 'Cycle not found' }, { status: 404 });
@@ -51,11 +52,18 @@ export async function POST(req: Request) {
       .from('program_weeks')
       .select('*')
       .eq('cycle_id', cycleId)
-      .order('week_number', { ascending: true });
+      .order('week_number', { ascending: true }).throwOnError();
 
     const targetWeek = weeks?.find((w) => w.week_number === targetWeekNumber);
     if (!targetWeek) {
       return NextResponse.json({ error: 'Target week not found' }, { status: 404 });
+    }
+
+    if (targetWeek.status !== 'locked' && targetWeek.status !== 'draft') {
+      return NextResponse.json(
+        { error: 'Chỉ được tạo lại tuần nháp. Hãy sửa trực tiếp giáo án đã xuất bản.' },
+        { status: 409 },
+      );
     }
 
     const classType = cycle.class_type as ClassType;
@@ -67,9 +75,14 @@ export async function POST(req: Request) {
       .eq('class_type', classType)
       .eq('phase_name', targetWeek.phase_name)
       .order('created_at', { ascending: true })
-      .limit(1);
+      .limit(1).throwOnError();
 
-    const templateDays = (tplRows?.[0]?.template_days_json ?? null) as TemplateDayItem[] | null;
+    const templateJson = tplRows?.[0]?.template_days_json;
+    const parsedTemplate = templateJson == null ? null : WeekDaysSchema.safeParse(templateJson);
+    if (parsedTemplate && !parsedTemplate.success) {
+      return NextResponse.json({ error: 'Template không hợp lệ. Hãy kiểm tra lại thư viện giáo án.' }, { status: 400 });
+    }
+    const templateDays = parsedTemplate?.success ? parsedTemplate.data : null;
 
     let draftDays: TemplateDayItem[] = [];
     let suggestionPayload: Record<string, unknown> | null = null;
@@ -95,7 +108,7 @@ export async function POST(req: Request) {
         .from('workouts')
         .select('*, workout_exercises(*, exercise_logs(*))')
         .eq('program_week_id', prevWeek.id)
-        .order('day_index', { ascending: true });
+        .order('day_index', { ascending: true }).throwOnError();
 
       const { data: checkins } = await supabase
         .from('weekly_checkins')
@@ -103,7 +116,7 @@ export async function POST(req: Request) {
         .eq('cycle_id', cycleId)
         .lte('week_number', prevWeek.week_number)
         .order('week_number', { ascending: false })
-        .limit(1);
+        .limit(1).throwOnError();
 
       const latestVit = checkins?.[0]?.overall_health_score
         ? Number(checkins[0].overall_health_score)
@@ -173,69 +186,32 @@ export async function POST(req: Request) {
       }
     }
 
-    // Replace existing workouts in targetWeek and move status from locked -> draft
-    await supabase.from('workouts').delete().eq('program_week_id', targetWeek.id);
-
-    const createdDays: Array<Record<string, unknown>> = [];
-
-    for (const day of draftDays) {
-      const { data: insertedWorkout, error: wkErr } = await supabase
-        .from('workouts')
-        .insert({
-          program_week_id: targetWeek.id,
-          day_index: day.day_index,
-          title: day.title,
-        })
-        .select('id, day_index, title, is_completed')
-        .single();
-
-      if (wkErr || !insertedWorkout) continue;
-
-      let insertedExercises: unknown[] = [];
-      if (day.exercises.length > 0) {
-        const { data: exRows } = await supabase
-          .from('workout_exercises')
-          .insert(
-            day.exercises.map((ex, idx) => ({
-              workout_id: insertedWorkout.id,
-              order_index: ex.order_index || idx + 1,
-              exercise_name: ex.exercise_name,
-              is_main_quest: ex.is_main_quest,
-              metric_type: ex.metric_type,
-              target_sets: ex.target_sets,
-              target_reps: ex.target_reps,
-              target_intensity: ex.target_intensity ?? null,
-              target_weight: ex.target_weight ?? null,
-              coach_cue: ex.coach_cue ?? null,
-            }))
-          )
-          .select('*');
-        insertedExercises = exRows ?? [];
-      }
-
-      createdDays.push({
-        id: insertedWorkout.id,
-        day_index: insertedWorkout.day_index,
-        title: insertedWorkout.title,
-        is_completed: insertedWorkout.is_completed,
-        exercises: insertedExercises,
-      });
+    const parsedDays = WeekDaysSchema.safeParse(draftDays);
+    if (!parsedDays.success || parsedDays.data.length === 0 ||
+        parsedDays.data.some((day) => day.exercises.length === 0)) {
+      return NextResponse.json(
+        { error: 'Không có template hoặc giáo án hợp lệ để tạo tuần.' },
+        { status: 400 },
+      );
     }
 
-    await supabase
-      .from('program_weeks')
-      .update({
-        status: targetWeek.status === 'locked' ? 'draft' : targetWeek.status,
-        system_suggestion_json: suggestionPayload as Database['public']['Tables']['program_weeks']['Update']['system_suggestion_json'],
-      })
-      .eq('id', targetWeek.id);
-
-    return NextResponse.json({
-      ok: true,
-      weekId: targetWeek.id,
-      suggestion: suggestionPayload,
-      days: createdDays,
+    const { data, error } = await supabase.rpc('coach_save_program_week', {
+      p_week_id: targetWeek.id,
+      p_days: parsedDays.data,
+      p_coach_note: targetWeek.coach_note ?? undefined,
+      p_replace: true,
+      p_system_suggestion: suggestionPayload as Database['public']['Tables']['program_weeks']['Update']['system_suggestion_json'],
     });
+    if (error) {
+      console.error('generate-week database error:', error);
+      const failure = getWeekWriteError(error);
+      return NextResponse.json({ error: failure.message }, { status: failure.status });
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Invalid week write result');
+    }
+
+    return NextResponse.json({ ok: true, ...data });
   } catch (err) {
     console.error('generate-week error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

@@ -90,8 +90,9 @@ export function CheckinClient({
       setBodyweight(String(ck.bodyweight_kg));
       setNotes(ck.notes ?? '');
       setIsLate(ck.is_late);
-    } else if (prev) {
-      setBodyweight(String(prev.bodyweight_kg));
+    } else {
+      setScores({ sleep: 8, stress: 8, fatigue: 8, soreness: 8 });
+      setBodyweight(prev ? String(prev.bodyweight_kg) : '');
       setNotes('');
       setIsLate(false);
     }
@@ -110,8 +111,10 @@ export function CheckinClient({
     );
     if (paths.length === 0) return;
 
+    const controller = new AbortController();
     fetch('/api/storage/signed-url', {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ paths }),
     })
@@ -120,6 +123,7 @@ export function CheckinClient({
         if (res.urls) setPhotoPreviews(res.urls);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [photoPaths]);
 
   const vitScore = calculateHealthScore(scores);
@@ -237,6 +241,7 @@ export function CheckinClient({
           <select
             id="week-select"
             value={weekNumber}
+            disabled={submitting || uploadingAngle !== null}
             onChange={(e) => handleWeekChange(Number(e.target.value))}
             className="rounded-lg border border-slate-700 bg-[#04070F] px-3 py-2 font-hud text-sm font-bold text-[#00E5FF]"
           >

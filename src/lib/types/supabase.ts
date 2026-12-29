@@ -746,6 +746,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      coach_save_program_week: {
+        Args: {
+          p_week_id: string
+          p_days: Json
+          p_coach_note?: string
+          p_publish?: boolean
+          p_replace?: boolean
+          p_system_suggestion?: Json
+        }
+        Returns: Json
+      }
       coach_approve_awakening: {
         Args: {
           p_class_type?: string
