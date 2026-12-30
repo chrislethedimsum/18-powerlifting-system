@@ -82,6 +82,8 @@ Chạy các migration trước khi deploy app. File `supabase/config.toml` quả
 Với Netlify CLI, liên kết site bằng `netlify link` trước, hoặc chỉ định `--site <SITE_ID>` khi deploy. Dùng `netlify deploy --prod --context production --site <SITE_ID>` để build và xuất bản production.
 
 ## Thiết lập tài khoản Head Coach đầu tiên
+Trang `/login` nhận email của học viên hoặc username do quản trị viên tạo. Với tài khoản username, tạo Supabase Auth user có địa chỉ `<username>@accounts.18powerlifting.invalid`, xác nhận sẵn email và đặt tên hiển thị trong metadata `full_name`. Đây là địa chỉ nội bộ không nhận email; khi cần khôi phục mật khẩu, quản trị viên phải cập nhật tài khoản qua Supabase. Username dùng chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang, dài 3–64 ký tự và bắt đầu bằng chữ/số. Tài khoản học viên đăng ký bằng email tại `/awakening` vẫn dùng email của mình.
+
 1. Vào **Supabase Dashboard → Authentication → Users → Add User** (tạo tài khoản email/mật khẩu cho Coach và tích chọn *Auto Confirm User*).
    - *Khuyến nghị:* Trong **Authentication → Providers → Email**, có thể tắt **Confirm email** nếu muốn học viên đăng ký qua `/awakening` đăng nhập được ngay mà không cần xác nhận email.
 2. Trong **Supabase SQL Editor**, chạy lệnh sau với UUID của Coach vừa tạo (tham khảo thêm trong `supabase/seed.sql`):

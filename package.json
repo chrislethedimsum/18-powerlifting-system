@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/engine/__tests__/engines.test.ts src/lib/coach/__tests__/week-writes.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/engine/__tests__/engines.test.ts src/lib/coach/__tests__/week-writes.test.ts src/lib/auth/__tests__/login-identifier.test.ts",
     "test:db": "node scripts/test-database.mjs"
   },
   "dependencies": {

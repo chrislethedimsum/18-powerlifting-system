@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, LogIn, Sparkles, Terminal } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { getLoginEmail } from '@/lib/auth/login-identifier';
 import { SystemPanel } from '@/components/system-ui/SystemPrimitives';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -18,17 +19,22 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErrorMsg(null);
+    const email = getLoginEmail(identifier);
+    if (!email) {
+      setErrorMsg('Vui lòng nhập email hoặc tên đăng nhập hợp lệ.');
+      return;
+    }
     setLoading(true);
 
     try {
       const supabase = createClient();
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email,
         password,
       });
 
       if (error || !data.user) {
-        setErrorMsg(error?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại email/mật khẩu.');
+        setErrorMsg(error?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản/mật khẩu.');
         return;
       }
 
@@ -79,22 +85,22 @@ export default function LoginPage() {
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="email" className="font-hud text-xs font-semibold tracking-wider uppercase text-slate-300">
-              Email Hunter / Coach
+            <label htmlFor="identifier" className="font-hud text-xs font-semibold tracking-wider uppercase text-slate-300">
+              Email hoặc tên đăng nhập
             </label>
             <input
-              id="email"
-              name="email"
-              type="email"
+              id="identifier"
+              name="username"
+              type="text"
               autoComplete="username"
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
               enterKeyHint="next"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="hunter@18powerlifting.vn"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="Email hoặc tên đăng nhập"
               className="w-full rounded-lg border border-slate-700 bg-[#04070F]/80 px-3.5 py-2.5 text-white placeholder:text-slate-500 focus:border-[#00E5FF]"
             />
           </div>
